@@ -42,6 +42,17 @@ them). Each overlay changes only what differs:
 - Lint what you ship: `kubectl kustomize k8s\overlays\prod | kube-linter lint -` (no lint errors)
 - Always `-k` on these folders, never `-f`.
 
+## Front door (Traefik)
+One front door for the whole cluster: the Traefik Ingress controller (chart `42.4.3`, pinned), installed with Helm
+from `platform/traefik/values.yaml`. Every app Service stays `ClusterIP`; the dashboard is only on Traefik's
+internal port, never at the front door.
+
+1. Install it: `helm repo add traefik https://traefik.github.io/charts`, then
+   `helm install traefik traefik/traefik --version 42.4.3 -n traefik --create-namespace -f platform\traefik\values.yaml`
+2. Open the door on your PC: `kubectl port-forward -n traefik svc/traefik 8080:80`
+3. Dev TaskBoard: http://dev.taskboard.localhost:8080 (the Ingress is in `k8s/overlays/dev/ingress.yaml`, dev only)
+4. Dashboard (staff only): `kubectl port-forward -n traefik deploy/traefik 9000:8080`, then http://localhost:9000/dashboard/
+
 ## Database backups
 A CronJob (`k8s/overlays/prod/db-backup-cronjob.yaml`, prod only) dumps the database every night at 02:00 (Paris time) into its own
 volume, and keeps 7 days of backups.
@@ -85,6 +96,7 @@ Images: [dhiasalah on Docker Hub](https://hub.docker.com/u/dhiasalah)
 - `docs/`: diagrams, design decisions, the [network plan](docs/network-plan.md) and the [runbook](docs/runbook.md)
 - `k8s/base/`: the shared Kubernetes manifests (Deployments for web and api, a StatefulSet with its own disk for Postgres, Services, ConfigMap, LimitRange)
 - `k8s/overlays/`: `dev` (small, no backups) and `prod` (read-only lock, nightly backup CronJob and its disk)
+- `platform/traefik/`: my settings for the Traefik front door (Helm values)
 - `charts/taskboard/`: the Helm chart (templates with holes + safe default values)
 - `helm-test/`: values for the podinfo test release (learning Helm)
 - `jobs/`: Jobs I run by hand, like the backup restore test

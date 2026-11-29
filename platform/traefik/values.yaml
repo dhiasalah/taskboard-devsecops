@@ -1,0 +1,14 @@
+service:
+  spec:
+    type: ClusterIP
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+accessLog:
+  enabled: true
+ingressRoute:
+  dashboard:
+    enabled: true
