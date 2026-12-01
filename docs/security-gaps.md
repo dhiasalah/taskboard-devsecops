@@ -35,6 +35,10 @@ break-in (**lateral movement**). That's why the plan adds many small locks (**de
 - Probes heal a frozen container
 - The DB password is random, Git-ignored (`secrets/`), and never typed on a command line
 - Every Service is ClusterIP (or headless): nothing is open on my network, and the database has no door to the outside
+- One front door (Traefik), with its dashboard only on an internal port, never on the public entrypoint (lesson 31)
+- In prod, every answer carries security headers set at the door: `X-Frame-Options: DENY` + `frame-ancestors 'none'` (clickjacking tested: the browser refuses to frame prod, dev still frames), `nosniff`, `Referrer-Policy: no-referrer`, and the `Server: nginx/x.y.z` version line is removed (lesson 32)
+- In prod, `/api` is rate-limited at the door (10/s per visitor, burst 20, then `429`): it slows brute force, scraping and runaway clients, not a large DDoS (lesson 32)
+- Still open at the door: a **full** CSP (needs TaskBoard's inline `<script>` moved to a file) and **HSTS** (needs HTTPS first, gap 7)
 - Postgres is a StatefulSet with its own disk: the tasks survive a Pod restart
 - A CronJob backs up the database every night to a separate volume, keeps 7 days, and fails loudly (`set -eo pipefail`)
 - A restore-test Job proved that a backup can be loaded, with the backups mounted read-only

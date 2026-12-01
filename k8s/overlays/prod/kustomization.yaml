@@ -5,6 +5,8 @@ resources:
   - ../../base
   - db-backup-pvc.yaml
   - db-backup-cronjob.yaml
+  - ingressroute.yaml
+  - middlewares.yaml
 labels:
   - pairs:
       environment: prod

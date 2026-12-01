@@ -51,7 +51,12 @@ internal port, never at the front door.
    `helm install traefik traefik/traefik --version 42.4.3 -n traefik --create-namespace -f platform\traefik\values.yaml`
 2. Open the door on your PC: `kubectl port-forward -n traefik svc/traefik 8080:80`
 3. Dev TaskBoard: http://dev.taskboard.localhost:8080 (the Ingress is in `k8s/overlays/dev/ingress.yaml`, dev only)
-4. Dashboard (staff only): `kubectl port-forward -n traefik deploy/traefik 9000:8080`, then http://localhost:9000/dashboard/
+4. Prod TaskBoard: http://taskboard.localhost:8080, through a Traefik IngressRoute (`k8s/overlays/prod/ingressroute.yaml`)
+   with two middlewares (`k8s/overlays/prod/middlewares.yaml`):
+   - **security headers** on every answer: `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`
+     (no clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and no `Server:` version line;
+   - a **rate limit** on `/api` only: 10 requests per second per visitor (burst 20), then `429 Too Many Requests`.
+5. Dashboard (staff only): `kubectl port-forward -n traefik deploy/traefik 9000:8080`, then http://localhost:9000/dashboard/
 
 ## Database backups
 A CronJob (`k8s/overlays/prod/db-backup-cronjob.yaml`, prod only) dumps the database every night at 02:00 (Paris time) into its own
