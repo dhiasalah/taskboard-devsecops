@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: taskboard-dev
 resources:
   - ../../base
-  - ingress.yaml
+  - httproute.yaml
 labels:
   - pairs:
       environment: dev

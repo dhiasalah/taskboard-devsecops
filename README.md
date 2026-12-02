@@ -50,7 +50,15 @@ internal port, never at the front door.
 1. Install it: `helm repo add traefik https://traefik.github.io/charts`, then
    `helm install traefik traefik/traefik --version 42.4.3 -n traefik --create-namespace -f platform\traefik\values.yaml`
 2. Open the door on your PC: `kubectl port-forward -n traefik svc/traefik 8080:80`
-3. Dev TaskBoard: http://dev.taskboard.localhost:8080 (the Ingress is in `k8s/overlays/dev/ingress.yaml`, dev only)
+3. Dev TaskBoard: http://dev.taskboard.localhost:8080, through the **Gateway API** (`k8s/overlays/dev/httproute.yaml`, dev only).
+   The same headers as prod come from the standard `ResponseHeaderModifier` filter (and no `Server:` line).
+   Platform steps, done once:
+   - install the Gateway API CRDs (standard channel, **v1.6.3**, the version the Traefik chart names):
+     `kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml`
+   - the values file turns on Traefik's Gateway provider, which creates the GatewayClass `traefik` and the Gateway `traefik-gateway`.
+     Traefik obeys **only** that Gateway (no side doors), and it takes routes only from labelled namespaces;
+   - give a namespace its badge: `kubectl label namespace taskboard-dev gateway-access=true`
+   Why dev and prod differ for now: [ADR-004](docs/adr/004-ingress-or-gateway-api.md).
 4. Prod TaskBoard: http://taskboard.localhost:8080, through a Traefik IngressRoute (`k8s/overlays/prod/ingressroute.yaml`)
    with two middlewares (`k8s/overlays/prod/middlewares.yaml`):
    - **security headers** on every answer: `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`

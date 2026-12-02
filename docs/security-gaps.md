@@ -38,6 +38,8 @@ break-in (**lateral movement**). That's why the plan adds many small locks (**de
 - One front door (Traefik), with its dashboard only on an internal port, never on the public entrypoint (lesson 31)
 - In prod, every answer carries security headers set at the door: `X-Frame-Options: DENY` + `frame-ancestors 'none'` (clickjacking tested: the browser refuses to frame prod, dev still frames), `nosniff`, `Referrer-Policy: no-referrer`, and the `Server: nginx/x.y.z` version line is removed (lesson 32)
 - In prod, `/api` is rate-limited at the door (10/s per visitor, burst 20, then `429`): it slows brute force, scraping and runaway clients, not a large DDoS (lesson 32)
+- The Gateway API door only takes routes from namespaces labelled `gateway-access=true`, and Traefik obeys **only** `traefik-gateway`: a team can't build a side-door Gateway to steal a path on another team's host (tested: `Name: EVIL` before the lock, the real app after). Dev gets its headers from the standard filter (lesson 33)
+- Still open at the door: a namespace that **has** the label can claim **any** host name (nothing ties a team to its own names yet). Fixed by RBAC on who may label namespaces (lesson 36) and a Kyverno rule on hostnames (lesson 93)
 - Still open at the door: a **full** CSP (needs TaskBoard's inline `<script>` moved to a file) and **HSTS** (needs HTTPS first, gap 7)
 - Postgres is a StatefulSet with its own disk: the tasks survive a Pod restart
 - A CronJob backs up the database every night to a separate volume, keeps 7 days, and fails loudly (`set -eo pipefail`)

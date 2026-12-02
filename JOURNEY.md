@@ -210,3 +210,13 @@
 - Rate limit on `/api` only: 10 per second per visitor, burst 20. A fast burst of 60 calls got about 20 × 200 and 40 × 429, and the refused ones never reached the app (`"-"` in Traefik's log). The page itself is never limited.
 - Practice: a shop on `shop.localhost` with a strict `/login` limit (1/s, burst 3). Everything worked live, but I named the IngressRoute `hello` (copied from the lesson) instead of `shop`, so the checker couldn't find it: names are how tools and other objects find things.
 - Project: prod TaskBoard now opens at `http://taskboard.localhost:8080`, stamped and rate-limited. Dev keeps its plain Ingress.
+## Lesson 33 — Gateway API (2026-12-02)
+- Learned: the Gateway API splits the front door between two hats. The platform team owns the kind of door (GatewayClass `traefik`) and the door itself (Gateway `traefik-gateway`). Each app team hangs its own HTTPRoute on it, and reads the answer in the route's status (`Accepted`, `ResolvedRefs`).
+- The door checks a badge: only namespaces labelled `gateway-access=true` may hang a route. Without it: `NotAllowedByListeners` and 404. A route with no `namespace:` in `parentRefs` looks for the door in its own namespace, finds nothing, and its status stays empty.
+- Security note: the badge only guards one door. A team could build its own Gateway of class `traefik` (a side door) and steal `/admin` on someone else's host: `Name: EVIL`. One line in my Traefik values (`gateways: [traefik-gateway]`) makes Traefik obey only the real door. Pointing a route into another namespace needs a ReferenceGrant written by that namespace's owner (500 `RefNotPermitted` without it).
+- The trap when switching dev: `kubectl apply` never deletes an object just because its file is gone. The old Ingress kept the host, without headers, until I deleted it on purpose.
+- Quiz 10/11: I missed that `PathPrefix /drinks` does not match `/drinksx` (a prefix is whole path parts, not letters). The practice proved it live anyway.
+- Practice 15/15: a café on the platform door (`/drinks` → drinks, everything else → food, standard headers only).
+- Decision: ADR-004, option A. New routes on the Gateway API, prod keeps its IngressRoute until HTTPS works.
+- Project: dev TaskBoard now runs on an HTTPRoute with the standard headers filter. Prod is unchanged.
+
