@@ -4,7 +4,7 @@ metadata:
   name: taskboard
 spec:
   entryPoints:
-    - web
+    - websecure
   routes:
     - match: Host(`taskboard.localhost`)
       kind: Rule
@@ -18,6 +18,24 @@ spec:
       middlewares:
         - name: security-headers
         - name: api-rate-limit
+      services:
+        - name: web
+          port: http
+  tls:
+    secretName: taskboard-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: taskboard-http
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`taskboard.localhost`)
+      kind: Rule
+      middlewares:
+        - name: redirect-https
       services:
         - name: web
           port: http

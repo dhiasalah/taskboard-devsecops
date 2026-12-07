@@ -219,4 +219,10 @@
 - Practice 15/15: a café on the platform door (`/drinks` → drinks, everything else → food, standard headers only).
 - Decision: ADR-004, option A. New routes on the Gateway API, prod keeps its IngressRoute until HTTPS works.
 - Project: dev TaskBoard now runs on an HTTPRoute with the standard headers filter. Prod is unchanged.
-
+## Lesson 34 — TLS + cert-manager (2026-12-07)
+- Learned: HTTP is a postcard, HTTPS is a sealed envelope plus an ID card. A certificate is the card (names, public key, dates), and a CA is the town hall whose stamp I check. I installed cert-manager `v1.21.3` (pinned, linted, CRDs kept) and built my own small CA in 3 objects: a self-signed Issuer, the CA Certificate (`isCA: true`), and the ClusterIssuer `taskboard-ca`.
+- cert-manager does the boring part: I write a Certificate, it fills in a CertificateRequest, the issuer signs, the Secret appears. A 1-hour card went from revision 1 to revision 2 by itself.
+- Windows' curl needed two things: `--cacert` (it had never heard of my CA) and `--ssl-revoke-best-effort` (a home-made CA has no revocation list). Never `-k`.
+- Security note: a `tcpdump` on the node read `password=hunter2` over HTTP and nothing over HTTPS. But TLS ends at the door: on the app's port the spy read the HTTPS password too. A fake server with a self-signed card fooled only the careless client (`-k`). A fake that asked **my** ClusterIssuer for `hello.localhost` got a real card and fooled the careful client too: a shared CA needs rules on who may ask for which name (RBAC, Kyverno later).
+- Practice 13/14: the bakery's card, redirect and lock were right, but my HTTPS IngressRoute still pointed at `web` / `port: http` (copied from TaskBoard). There is no `web` Service in that namespace, so HTTPS gave 404. Traefik's log said it: `kubernetes service not found: tls-practice/web`.
+- Project: prod TaskBoard answers at `https://taskboard.localhost:8443` with a card from my CA, headers and rate limit still on, plain HTTP redirects. Dev is unchanged.

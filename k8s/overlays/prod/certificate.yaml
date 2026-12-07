@@ -1,0 +1,13 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: taskboard
+spec:
+  secretName: taskboard-tls
+  dnsNames:
+    - taskboard.localhost
+  duration: 2160h
+  renewBefore: 360h
+  issuerRef:
+    name: taskboard-ca
+    kind: ClusterIssuer
