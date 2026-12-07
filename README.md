@@ -66,7 +66,7 @@ internal port, never at the front door.
      (no clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and no `Server:` version line;
    - a **rate limit** on `/api` only: 10 requests per second per visitor (burst 20), then `429 Too Many Requests`.
 5. Certificates: **cert-manager** `v1.21.3` (pinned, chart CRDs kept on uninstall), installed with
-   `helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace -f platform\cert-manageralues.yaml --wait`.
+   `helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace -f platform\cert-manager\values.yaml --wait`.
    A small local CA (`platform/cert-manager/local-ca.yaml`: a self-signed Issuer → the CA Certificate `taskboard-local-ca` →
    the ClusterIssuer `taskboard-ca`) signs prod's card (`k8s/overlays/prod/certificate.yaml`: `taskboard.localhost`, 90 days,
    renewed 15 days before the end). The CA's private key never leaves the `cert-manager` namespace; only its public `ca.crt`
