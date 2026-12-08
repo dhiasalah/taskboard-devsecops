@@ -10,6 +10,9 @@ automated Kubernetes platform that I am building from zero.
 spread over 2 nodes. Known security gaps: [docs/security-gaps.md](docs/security-gaps.md).
 ✅ v0.4: the Kubernetes files are a Kustomize base with a `dev` and a stricter `prod` overlay (read-only root
 disks, nightly backups), and the same app is also a Helm chart. Both pass kube-linter with no findings.
+✅ v0.5: one front door (Traefik) for the whole cluster. Prod and dev answer over **HTTPS** with cards that
+cert-manager makes and renews by itself, plain HTTP only redirects, and HSTS tells browsers to never come back
+over plain HTTP. A local Let's Encrypt test server (Pebble) proves the ACME robot works, offline.
 
 ![Architecture](docs/architecture.svg)
 
@@ -49,29 +52,31 @@ internal port, never at the front door.
 
 1. Install it: `helm repo add traefik https://traefik.github.io/charts`, then
    `helm install traefik traefik/traefik --version 42.4.3 -n traefik --create-namespace -f platform\traefik\values.yaml`
-2. Open the door on your PC: `kubectl port-forward -n traefik svc/traefik 8080:80`
-3. Dev TaskBoard: http://dev.taskboard.localhost:8080, through the **Gateway API** (`k8s/overlays/dev/httproute.yaml`, dev only).
-   The same headers as prod come from the standard `ResponseHeaderModifier` filter (and no `Server:` line).
-   Platform steps, done once:
-   - install the Gateway API CRDs (standard channel, **v1.6.3**, the version the Traefik chart names):
-     `kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml`
-   - the values file turns on Traefik's Gateway provider, which creates the GatewayClass `traefik` and the Gateway `traefik-gateway`.
-     Traefik obeys **only** that Gateway (no side doors), and it takes routes only from labelled namespaces;
-   - give a namespace its badge: `kubectl label namespace taskboard-dev gateway-access=true`
-   Why dev and prod differ for now: [ADR-004](docs/adr/004-ingress-or-gateway-api.md).
-4. Prod TaskBoard: **https://taskboard.localhost:8443** (HTTPS), through a Traefik IngressRoute on the `websecure` entrypoint
-   (`k8s/overlays/prod/ingressroute.yaml`). Plain HTTP on `http://taskboard.localhost:8080` only gets a `302` redirect to HTTPS.
-   Open both doors with `kubectl port-forward -n traefik svc/traefik 8080:80 8443:443`. The middlewares (`k8s/overlays/prod/middlewares.yaml`):
+2. Open both doors on your PC: `kubectl port-forward -n traefik svc/traefik 8080:80 8443:443`
+3. Prod TaskBoard: **https://taskboard.localhost:8443**. Dev TaskBoard: **https://dev.taskboard.localhost:8443**.
+   Both use a Traefik **IngressRoute** on the `websecure` entrypoint (`k8s/overlays/<env>/ingressroute.yaml`), with a card
+   from the local CA. Plain HTTP on port 8080 only gets a `302` redirect to HTTPS. One way of routing for both:
+   [ADR-004](docs/adr/004-ingress-or-gateway-api.md) (the Gateway API was tried in dev, then dropped).
+   The middlewares (`k8s/overlays/<env>/middlewares.yaml`):
    - **security headers** on every answer: `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`
-     (no clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and no `Server:` version line;
-   - a **rate limit** on `/api` only: 10 requests per second per visitor (burst 20), then `429 Too Many Requests`.
-5. Certificates: **cert-manager** `v1.21.3` (pinned, chart CRDs kept on uninstall), installed with
+     (no clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, no `Server:` version line,
+     and **HSTS** (`Strict-Transport-Security: max-age=31536000`): after one HTTPS visit, the browser never uses plain HTTP
+     for this site again, so a spy on the network has nothing to read;
+   - prod only: a **rate limit** on `/api`: 10 requests per second per visitor (burst 20), then `429 Too Many Requests`.
+4. Certificates: **cert-manager** `v1.21.3` (pinned, chart CRDs kept on uninstall), installed with
    `helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace -f platform\cert-manager\values.yaml --wait`.
    A small local CA (`platform/cert-manager/local-ca.yaml`: a self-signed Issuer → the CA Certificate `taskboard-local-ca` →
-   the ClusterIssuer `taskboard-ca`) signs prod's card (`k8s/overlays/prod/certificate.yaml`: `taskboard.localhost`, 90 days,
-   renewed 15 days before the end). The CA's private key never leaves the `cert-manager` namespace; only its public `ca.crt`
+   the ClusterIssuer `taskboard-ca`) signs both cards (`k8s/overlays/<env>/certificate.yaml`: 90 days, renewed 15 days
+   before the end). The CA's private key never leaves the `cert-manager` namespace; only its public `ca.crt`
    is handed out. Check like a careful visitor (no `-k`):
    `curl.exe --ssl-revoke-best-effort --cacert taskboard-ca.crt https://taskboard.localhost:8443/`
+5. **ACME, the Let's Encrypt way, offline:** a local **Pebble** `2.10.3` (Let's Encrypt's own test server,
+   `platform/pebble/pebble.yaml`, non-root, read-only) and the ClusterIssuer `pebble`
+   (`platform/cert-manager/pebble-issuer.yaml`, Pebble's card checked with `caBundle`, never `skipTLSVerify`).
+   cert-manager proves it holds the name with the HTTP-01 challenge, then gets the card by itself.
+   For that, the cluster must find `*.localhost` names: `platform/coredns/coredns.yaml` adds one `rewrite` line that sends
+   them to Traefik. Pebble forgets everything when it restarts (new root, no accounts), so TaskBoard's own cards stay on
+   `taskboard-ca`; `pebble` is for trying ACME. Real Let's Encrypt comes with the Azure lessons.
 6. Dashboard (staff only): `kubectl port-forward -n traefik deploy/traefik 9000:8080`, then http://localhost:9000/dashboard/
 
 ## Database backups

@@ -3,7 +3,9 @@ kind: Kustomization
 namespace: taskboard-dev
 resources:
   - ../../base
-  - httproute.yaml
+  - ingressroute.yaml
+  - middlewares.yaml
+  - certificate.yaml
 labels:
   - pairs:
       environment: dev

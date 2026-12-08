@@ -8,6 +8,7 @@ spec:
     contentTypeNosniff: true
     referrerPolicy: "no-referrer"
     contentSecurityPolicy: "frame-ancestors 'none'"
+    stsSeconds: 31536000
     customResponseHeaders:
       Server: ""
 ---

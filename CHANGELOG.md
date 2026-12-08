@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5 — HTTPS at one front door (Traefik + cert-manager)
+
+- **Traefik** `v3.7.20` (chart `42.4.3`, pinned) is the one front door, from `platform/traefik/values.yaml`.
+  Every app Service stays `ClusterIP`; the dashboard is only on Traefik's internal port
+- **Prod and dev over HTTPS**: `https://taskboard.localhost:8443` and `https://dev.taskboard.localhost:8443`,
+  each through a Traefik IngressRoute on `websecure`. Plain HTTP only gets a `302` redirect
+- **cert-manager** `v1.21.3` (pinned) with a small local CA (`platform/cert-manager/local-ca.yaml` → ClusterIssuer
+  `taskboard-ca`). Each environment has its own 90-day card, renewed by itself 15 days before the end. The CA key
+  never leaves the `cert-manager` namespace
+- **Security headers** at the door on both environments: `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`,
+  `no-referrer`, no `Server:` version line, and **HSTS** for one year. Prod also rate-limits `/api` (10/s, burst 20)
+- **ACME offline**: a local **Pebble** `2.10.3` (Let's Encrypt's test server, non-root, read-only) and the ClusterIssuer
+  `pebble` (Pebble's card checked with `caBundle`). A CoreDNS `rewrite` sends `*.localhost` to Traefik inside the cluster,
+  so the HTTP-01 challenge can pass. TaskBoard's own cards stay on the local CA (Pebble forgets everything on restart)
+- **ADR-004** revised: the Gateway API was tried in dev (lesson 33), then dropped. Dev and prod both use IngressRoutes
+- Security gap 7 mostly closed (HTTPS + HSTS on both environments). Still open: TLS inside the cluster, and any
+  namespace can get a card or a route for any name (RBAC in lesson 36, Kyverno in lesson 93)
+
 ## v0.4 — Helm chart + Kustomize overlays
 
 - **Helm chart** `charts/taskboard/` (chart 0.2.0, app 0.2), running as the release `taskboard` in `taskboard-helm`

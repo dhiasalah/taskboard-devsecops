@@ -12,17 +12,3 @@ accessLog:
 ingressRoute:
   dashboard:
     enabled: true
-
-providers:
-  kubernetesGateway:
-    enabled: true
-    gateways:
-      - name: traefik-gateway
-gateway:
-  listeners:
-    web:
-      namespacePolicy:
-        from: Selector
-        selector:
-          matchLabels:
-            gateway-access: "true"
