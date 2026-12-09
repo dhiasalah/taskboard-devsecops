@@ -25,6 +25,8 @@ spec:
         app.kubernetes.io/component: api
         app.kubernetes.io/part-of: taskboard
     spec:
+      serviceAccountName: taskboard-api
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
