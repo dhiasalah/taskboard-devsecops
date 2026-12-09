@@ -67,7 +67,8 @@ on `web`, HSTS through the headers filter). Three options were on the table agai
 
 ### Why
 
-My reason: _(to be added in my own words)_
+My reason: I want to work with IngressRoute because I want to learn it first.
+The Gateway API stays in my notes (lesson 33) for later.
 
 ### What we gain
 
